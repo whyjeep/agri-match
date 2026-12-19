@@ -6,9 +6,9 @@ pages_build_output_dir = "./public"
 compatibility_date = "2024-11-01"
 
 [[d1_databases]]
-binding = "DB"                       # ชื่อที่โค้ดเรียกใช้ (env.DB) — ห้ามเปลี่ยน
-database_name = "agri-match-db"
-database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+binding = "DB"
+database_name = "agrimarket"
+database_id = "0e20449f-9704-4b70-8945-9fcbb4aebc7e"
 
 # ค่าลับ (ไม่บังคับ) ตั้งด้วยคำสั่ง:
 #   npx wrangler pages secret put IP_SALT     (สตริงสุ่มยาวๆ ใช้แฮช IP)
