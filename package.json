@@ -1,0 +1,18 @@
+{
+  "name": "agri-match",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "เว็บจับคู่วัสดุเหลือใช้ทางการเกษตรและบริการรับอัดก้อน (Cloudflare Pages + D1 + Leaflet)",
+  "scripts": {
+    "db:init:local": "wrangler d1 execute agri-match-db --local --file=./schema.sql",
+    "db:seed:local": "wrangler d1 execute agri-match-db --local --file=./seed-sample.sql",
+    "db:init:remote": "wrangler d1 execute agri-match-db --remote --file=./schema.sql",
+    "dev": "wrangler pages dev",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "license": "MIT"
+}

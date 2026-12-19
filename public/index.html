@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>เกษตรจับคู่ · ตลาดวัสดุเหลือใช้ทางการเกษตร & บริการรับอัดก้อน</title>
+  <meta name="description" content="จับคู่ผู้ซื้อ ผู้ขาย ฟางข้าว ซังข้าวโพด ใบอ้อย กากมัน และบริการรับอัดก้อน บนแผนที่ ฟรี">
+  <meta name="theme-color" content="#2f6b3a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BE%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="/vendor/markercluster/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">🌾</span>
+      <div>
+        <h1>เกษตรจับคู่</h1>
+        <p>ตลาดวัสดุเหลือใช้ทางการเกษตร & บริการรับอัดก้อน</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="btnManage" class="btn btn-ghost">จัดการประกาศของฉัน</button>
+      <button type="button" id="btnAdd" class="btn btn-primary">+ ลงประกาศ</button>
+    </div>
+  </header>
+
+  <section class="filters" aria-label="ค้นหาและตัวกรอง">
+    <div class="search-row">
+      <label class="search">
+        <span class="sr-only">ค้นหา</span>
+        <input type="search" id="q" placeholder="ค้นหา ชื่อ รายละเอียด อำเภอ ตำบล…" autocomplete="off" maxlength="100">
+      </label>
+      <button type="button" id="btnReset" class="btn btn-ghost btn-sm">ล้างตัวกรอง</button>
+    </div>
+
+    <div class="role-tabs" id="roleTabs" role="tablist" aria-label="เลือกกลุ่ม"></div>
+
+    <div class="filter-row">
+      <label><span>ชนิดวัสดุ</span><select id="fMaterial"></select></label>
+      <label><span>จังหวัด</span><select id="fProvince"></select></label>
+      <label><span>อำเภอ</span><input id="fDistrict" list="dlDistrictFilter" placeholder="ทุกอำเภอ" maxlength="60" autocomplete="off"></label>
+      <label><span>ตำบล</span><input id="fSubdistrict" list="dlSubdistrictFilter" placeholder="ทุกตำบล" maxlength="60" autocomplete="off"></label>
+      <datalist id="dlDistrictFilter"></datalist>
+      <datalist id="dlSubdistrictFilter"></datalist>
+    </div>
+  </section>
+
+  <main class="layout">
+    <div class="map-wrap">
+      <div id="map" aria-label="แผนที่แสดงตำแหน่งประกาศ"></div>
+    </div>
+    <aside class="list-panel" aria-label="รายการประกาศ">
+      <div class="list-head">
+        <strong id="resultCount">กำลังโหลด…</strong>
+        <span class="muted">คลิกการ์ดเพื่อซูมไปที่หมุด</span>
+      </div>
+      <div id="list" class="list" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <footer class="site-foot">
+    ข้อมูลทั้งหมดเป็นสาธารณะ ผู้ลงประกาศรับผิดชอบความถูกต้องเอง · ควรตรวจสอบก่อนโอนเงินทุกครั้ง ·
+    แผนที่ © ผู้ร่วมพัฒนา <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+  </footer>
+
+  <!-- ===== Modal: ลงประกาศ ===== -->
+  <dialog id="dlgAdd" class="modal" aria-labelledby="dlgAddTitle">
+    <form id="formAdd" novalidate>
+      <header class="modal-head">
+        <h2 id="dlgAddTitle">ลงประกาศใหม่</h2>
+        <button type="button" class="icon-btn" data-close aria-label="ปิด">×</button>
+      </header>
+
+      <div class="modal-body">
+        <fieldset>
+          <legend>1. คุณคือ <span class="req">*</span></legend>
+          <div class="role-pick" id="rolePick"></div>
+          <small class="err" data-err="role"></small>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. วัสดุ ปริมาณ และราคา</legend>
+          <div class="grid-2">
+            <label><span>ชนิดวัสดุ <span class="req">*</span></span>
+              <select name="material" id="material" required></select>
+              <small class="err" data-err="material"></small>
+            </label>
+            <label id="materialOtherWrap" hidden><span>ระบุชนิดวัสดุ <span class="req">*</span></span>
+              <input name="material_other" maxlength="60" placeholder="เช่น แกลบ, เปลือกข้าวโพด">
+              <small class="err" data-err="material_other"></small>
+            </label>
+          </div>
+          <div class="grid-2">
+            <label><span id="qtyLabel">ปริมาณ</span>
+              <div class="input-unit">
+                <input name="quantity" type="number" inputmode="decimal" min="0" step="any" placeholder="เช่น 20">
+                <select name="quantity_unit" id="quantityUnit" aria-label="หน่วยปริมาณ"></select>
+              </div>
+              <small class="err" data-err="quantity"></small><small class="err" data-err="quantity_unit"></small>
+            </label>
+            <label><span id="priceLabel">ราคา</span>
+              <div class="input-unit">
+                <input name="price" type="number" inputmode="decimal" min="0" step="any" placeholder="เว้นว่าง = ตามตกลง">
+                <select name="price_unit" id="priceUnit" aria-label="หน่วยราคา"></select>
+              </div>
+              <small class="err" data-err="price"></small><small class="err" data-err="price_unit"></small>
+            </label>
+          </div>
+          <label>รายละเอียด
+            <textarea name="details" rows="3" maxlength="1000" placeholder="เช่น ฟางอัดก้อนเหลี่ยม แห้งสนิท พร้อมขนส่ง / มีรถอัดก้อน 2 คัน รับงานในอำเภอใกล้เคียง"></textarea>
+            <small class="err" data-err="details"></small>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. ข้อมูลติดต่อ</legend>
+          <label><span>ชื่อผู้ติดต่อ <span class="req">*</span></span>
+            <input name="contact_name" maxlength="80" autocomplete="name" required>
+            <small class="err" data-err="contact_name"></small>
+          </label>
+          <div class="grid-2">
+            <label>เบอร์โทร
+              <input name="phone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="0812345678">
+              <small class="err" data-err="phone"></small>
+            </label>
+            <label>LINE ID
+              <input name="line_id" maxlength="31" autocomplete="off" placeholder="เช่น somchai.farm">
+              <small class="err" data-err="line_id"></small>
+            </label>
+          </div>
+          <small class="hint">กรอกเบอร์โทรหรือ LINE อย่างน้อย 1 ช่องทาง (ข้อมูลนี้จะเปิดเผยต่อสาธารณะ)</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>4. พื้นที่และพิกัด</legend>
+          <div class="grid-3">
+            <label><span>จังหวัด <span class="req">*</span></span>
+              <select name="province" id="province" required></select>
+              <small class="err" data-err="province"></small>
+            </label>
+            <label>อำเภอ/เขต
+              <input name="district" list="dlDistrictForm" maxlength="60" autocomplete="off">
+              <small class="err" data-err="district"></small>
+            </label>
+            <label>ตำบล/แขวง
+              <input name="subdistrict" list="dlSubdistrictForm" maxlength="60" autocomplete="off">
+              <small class="err" data-err="subdistrict"></small>
+            </label>
+          </div>
+          <datalist id="dlDistrictForm"></datalist>
+          <datalist id="dlSubdistrictForm"></datalist>
+
+          <p class="hint">คลิกบนแผนที่เพื่อปักหมุด (ลากหมุดเพื่อปรับได้) หรือกรอกพิกัดเอง</p>
+          <div id="pickMap" class="pick-map" aria-label="แผนที่สำหรับเลือกพิกัด"></div>
+          <div class="grid-2 coords">
+            <label><span>ละติจูด <span class="req">*</span></span>
+              <input name="lat" id="lat" type="number" inputmode="decimal" step="any" placeholder="เช่น 15.7047">
+            </label>
+            <label><span>ลองจิจูด <span class="req">*</span></span>
+              <input name="lng" id="lng" type="number" inputmode="decimal" step="any" placeholder="เช่น 100.1372">
+            </label>
+          </div>
+          <small class="err" data-err="lat"></small>
+          <div class="btn-row">
+            <button type="button" id="btnGeo" class="btn btn-ghost btn-sm">📍 ใช้ตำแหน่งปัจจุบัน</button>
+            <button type="button" id="btnReverse" class="btn btn-ghost btn-sm">🏷️ เติมจังหวัด/อำเภอ/ตำบลจากหมุด</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>5. รหัส PIN 4 หลัก <span class="req">*</span></legend>
+          <div class="grid-2">
+            <label>PIN
+              <input name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="new-password" required>
+              <small class="err" data-err="pin"></small>
+            </label>
+            <label>ยืนยัน PIN
+              <input name="pin2" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="new-password" required>
+              <small class="err" data-err="pin2"></small>
+            </label>
+          </div>
+          <small class="hint">ใช้สำหรับซ่อนหรือลบประกาศของคุณภายหลัง กรุณาจำไว้ (ระบบกู้คืน PIN ไม่ได้)</small>
+        </fieldset>
+
+        <!-- honeypot กันบอท: ซ่อนจากผู้ใช้จริง -->
+        <div class="hp" aria-hidden="true">
+          <label>เว็บไซต์ <input name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+
+        <p class="form-error" id="addError" role="alert"></p>
+      </div>
+
+      <footer class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmit">บันทึกประกาศ</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Modal: จัดการประกาศ ===== -->
+  <dialog id="dlgManage" class="modal modal-sm" aria-labelledby="dlgManageTitle">
+    <form id="formManage" novalidate>
+      <header class="modal-head">
+        <h2 id="dlgManageTitle">จัดการประกาศของฉัน</h2>
+        <button type="button" class="icon-btn" data-close aria-label="ปิด">×</button>
+      </header>
+      <div class="modal-body">
+        <div id="myIdsWrap" hidden>
+          <p class="hint">ประกาศที่ลงจากเครื่องนี้:</p>
+          <div id="myIds" class="chips"></div>
+        </div>
+        <div class="grid-2">
+          <label>รหัสประกาศ (#)
+            <input name="id" id="manageId" type="number" inputmode="numeric" min="1" required>
+          </label>
+          <label>PIN 4 หลัก
+            <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required>
+          </label>
+        </div>
+        <p class="hint">รหัสประกาศดูได้ที่มุมล่างของการ์ดหรือ Popup บนแผนที่</p>
+        <p class="form-error" id="manageError" role="alert"></p>
+      </div>
+      <footer class="modal-foot wrap">
+        <button type="submit" class="btn btn-ghost" data-action="hide">🙈 ซ่อน</button>
+        <button type="submit" class="btn btn-ghost" data-action="show">👁️ แสดงอีกครั้ง</button>
+        <button type="submit" class="btn btn-danger" data-action="delete">🗑️ ลบถาวร</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/markercluster/leaflet.markercluster.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
