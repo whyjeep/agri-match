@@ -1,7 +1,15 @@
-# 🌾 เกษตรจับคู่: ตลาดวัสดุเหลือใช้ทางการเกษตร & บริการรับอัดก้อน
+# 🌾 Agri-Match จับคู่ธุรกิจเกษตร
 
-เว็บแอปภาษาไทยที่ใช้ได้ฟรีทั้งหมด ใช้จับคู่ **ผู้ซื้อ / ผู้ขาย / ผู้ให้บริการรับอัดก้อน / ผู้รับบริการรับอัดก้อน**
-สำหรับวัสดุ เช่น ฟางข้าว ซังข้าวโพด ใบอ้อย กากมันสำปะหลัง และอื่นๆ โดยแสดงผลบนแผนที่
+เว็บแอปภาษาไทยที่ใช้ได้ฟรีทั้งหมด ใช้จับคู่ **ผู้ซื้อ / ผู้ขาย / ผู้ให้บริการรับอัดก้อน / ผู้รับบริการรับอัดก้อน** บนแผนที่ รองรับ 2 ประเภทประกาศ:
+
+| ประเภทประกาศ | กลุ่ม | ชนิด |
+|---|---|---|
+| ♻️ วัสดุเหลือใช้ทางการเกษตร | — | ฟางข้าว, ซังข้าวโพด, ใบอ้อย, กากมันสำปะหลัง, อื่นๆ (ระบุเอง) |
+| 🧺 สินค้าเกษตร · 🌱 พืช | ข้าว / พืชไร่ / พืชผัก / อื่นๆ | ข้าว, อ้อย, มันสำปะหลัง, ข้าวโพดเลี้ยงสัตว์, พืชผัก, พืชอื่นๆ (ระบุเอง) + ช่องชนิด/พันธุ์ |
+| 🧺 สินค้าเกษตร · 🧪 วัสดุการเกษตร | อินทรียวัตถุ / อื่นๆ | มูลไก่, มูลวัว, มูลแพะ, มูลสุกร, ถ่านไบโอชาร์, อื่นๆ (ระบุเอง) |
+
+สินค้าเกษตรใส่ **การรับรองมาตรฐาน** ได้หลายข้อ: GAP, อินทรีย์ (Organic) และอื่นๆ (พิมพ์ชื่อเอง เช่น PGS)
+บริการรับอัดก้อนและข้อมูลก้อน (ทรง/น้ำหนัก/ขนาด) ใช้กับวัสดุเหลือใช้ทางการเกษตรเท่านั้น
 
 | ส่วน | เทคโนโลยี | ค่าใช้จ่าย |
 |---|---|---|
@@ -13,6 +21,37 @@
 > โควตาฟรีด้านบนอ้างอิงเอกสารของ Cloudflare ณ ธันวาคม 2026 ซึ่งอาจเปลี่ยนแปลงได้
 > โควตารีเซ็ตทุกวันเวลา 00:00 UTC (07:00 น. เวลาไทย) ถ้าใช้เกินโควตา API จะใช้ไม่ได้จนถึงรอบถัดไป **โดยไม่มีการเรียกเก็บเงิน** หากไม่ได้สมัครแผน Paid
 
+**ใหม่ล่าสุด:** อัปเกรดฐานข้อมูลอัตโนมัติ อัปเดตเว็บได้โดยไม่ต้องรันคำสั่ง SQL เอง และมีหน้าตรวจสถานะ `/api/health`
+
+**ฟีเจอร์เวอร์ชัน 1.2:** ประเภทประกาศ (วัสดุเหลือใช้ / สินค้าเกษตร → พืช หรือวัสดุการเกษตร) · การรับรอง GAP/อินทรีย์/อื่นๆ · หน่วยกระสอบและคิว (ลบ.ม.) · **หมุดบนแผนที่เป็นรูปสินค้า** (เช่น ฟางข้าวเป็นก้อนฟางเหลี่ยมหรือกลมตามทรงที่ระบุ ข้าวโพดเลี้ยงสัตว์เป็นต้นข้าวโพด มูลสัตว์มีป้ายรูปสัตว์ที่มุมหมุด) โดยสีหมุดยังแยกตาม 4 บทบาท · กรองตามประเภทและการรับรอง · ไอคอนทั้งหมดวาดเป็น SVG เก็บไว้ใน `public/js/icons.js` ไม่ต้องใช้ไลบรารีเสริม
+
+**ฟีเจอร์เวอร์ชัน 1.1:** แก้ไขประกาศได้ (ยืนยันด้วย PIN และเปลี่ยน PIN ได้) · ระบุรูปแบบก้อน (ทรงสี่เหลี่ยม/ทรงกลม) น้ำหนักต่อก้อน (กก.) และขนาดก้อน · กรองตามรูปแบบก้อน · ปุ่ม **🧭 นำทางด้วย Google Maps** ในการ์ดและ Popup ซึ่งเป็นลิงก์ธรรมดา ไม่ใช้ Google Maps API จึงไม่ต้องมี API key และไม่มีค่าใช้จ่าย บนมือถือจะเปิดแอป Google Maps ให้เอง
+
+---
+
+## ✅ อัปเดตเว็บ (สำหรับคนที่เปิดเว็บใช้งานอยู่แล้ว)
+
+**ไม่ต้องรันคำสั่งฐานข้อมูลอีกต่อไป** เว็บจะตรวจและอัปเกรดฐานข้อมูลให้เองอัตโนมัติในครั้งแรกที่มีคนเปิดเว็บหลังอัปเดต
+ข้อมูลเดิม รหัสประกาศ และ PIN อยู่ครบ (ถ้าอัปเกรดไม่ผ่าน ระบบจะยกเลิกทั้งหมดอัตโนมัติ ข้อมูลเดิมไม่เสียหาย)
+
+ขั้นตอนเหลือแค่ **"เอาไฟล์ใหม่ขึ้นไป"** ตามวิธีที่คุณใช้ตอนติดตั้ง:
+
+**ถ้าตอนติดตั้งใช้คำสั่ง `npx wrangler ...` (วิธี A)**
+1. แตกไฟล์ zip ใหม่ **ทับโฟลเดอร์เดิม** (ไฟล์ `wrangler.toml` ของคุณจะไม่ถูกทับ เพราะใน zip ไม่มีไฟล์นี้)
+2. เปิด Terminal ในโฟลเดอร์นั้น แล้วพิมพ์คำสั่งเดียว:
+   ```bash
+   npx wrangler pages deploy
+   ```
+3. เปิดเว็บ แล้วตรวจที่ `https://<ชื่อโปรเจกต์>.pages.dev/api/health` ต้องขึ้นว่า "ระบบพร้อมใช้งาน"
+
+**ถ้าตอนติดตั้งเชื่อมกับ GitHub (วิธี B): อัปเดตอัตโนมัติ ไม่ต้องพิมพ์คำสั่ง**
+1. เปิด repository ของคุณบน github.com → กด **Add file → Upload files**
+2. แตกไฟล์ zip ในเครื่อง แล้ว **ลากไฟล์และโฟลเดอร์ทั้งหมดข้างใน** (`public`, `functions`, `lib`, `README.md` ฯลฯ) ไปวางในหน้านั้น
+3. กด **Commit changes** แล้ว Cloudflare จะ deploy ให้เองภายใน 1–2 นาที (ดูสถานะได้ที่ Workers & Pages → โปรเจกต์ → Deployments)
+4. เปิด `/api/health` เพื่อตรวจว่า "ระบบพร้อมใช้งาน"
+
+> ถ้าเปิด `/api/health` แล้วไม่ขึ้น "ระบบพร้อมใช้งาน" ให้คัดลอกข้อความที่เห็นไปถามผู้พัฒนา ข้อความจะบอกสาเหตุไว้
+
 ---
 
 ## 📁 โครงสร้างไฟล์
@@ -23,128 +62,106 @@ agri-match/
 │   ├── index.html
 │   ├── css/style.css
 │   ├── js/app.js
+│   ├── js/icons.js             ← ไอคอนสินค้า (SVG) สำหรับหมุด/การ์ด
 │   ├── vendor/leaflet/         ← Leaflet (self-host ไม่พึ่ง CDN)
 │   ├── vendor/markercluster/
 │   └── _headers                ← Security headers (CSP ฯลฯ)
 ├── functions/api/              ← Backend (Pages Functions)
+│   ├── _middleware.js          ← อัปเกรดฐานข้อมูลอัตโนมัติก่อน API ทุกตัว
 │   ├── listings/index.js       ← GET, POST  /api/listings
-│   ├── listings/[id].js        ← DELETE, PATCH  /api/listings/:id
-│   └── meta.js                 ← GET /api/meta (ค่าคงที่ + รายชื่ออำเภอ/ตำบล)
-├── lib/shared.js               ← ค่าคงที่, ตรวจสอบข้อมูล, แฮช PIN (ใช้ร่วมกัน)
-├── schema.sql                  ← สร้างตารางใน D1
-├── seed-sample.sql             ← ข้อมูลตัวอย่าง 7 รายการ (PIN = 1234) ไม่บังคับ
-├── wrangler.toml               ← ตั้งค่า Pages + D1 binding
+│   ├── listings/[id].js        ← POST, PUT, PATCH, DELETE  /api/listings/:id
+│   ├── meta.js                 ← GET /api/meta (ค่าคงที่ + รายชื่ออำเภอ/ตำบล)
+│   └── health.js               ← GET /api/health (ตรวจว่าระบบพร้อมใช้งาน)
+├── lib/shared.js               ← ค่าคงที่, ตรวจสอบข้อมูล, แฮช PIN
+├── lib/migrate.js              ← โครงสร้างตาราง + อัปเกรดอัตโนมัติ
+├── wrangler.example.toml       ← ตัวอย่างไฟล์ตั้งค่า (ติดตั้งใหม่ให้เปลี่ยนชื่อเป็น wrangler.toml)
+├── schema.sql                  ← (ไม่จำเป็นแล้ว) โครงสร้างตารางไว้ดูอ้างอิง
+├── seed-sample.sql             ← (ไม่บังคับ) ข้อมูลตัวอย่าง PIN = 1234
 └── package.json
 ```
 
 ---
 
-## 🚀 วิธี Deploy จากศูนย์
+## 🚀 ติดตั้งใหม่ตั้งแต่ศูนย์
 
 ### สิ่งที่ต้องมี
 1. บัญชี Cloudflare (สมัครฟรีที่ https://dash.cloudflare.com/sign-up ไม่ต้องใช้บัตรเครดิต)
-2. **Node.js 20 ขึ้นไป** (ดาวน์โหลดที่ https://nodejs.org) ใช้สำหรับวิธี A
-3. บัญชี GitHub (เฉพาะวิธี B)
+2. **Node.js 20 ขึ้นไป** (ดาวน์โหลดที่ https://nodejs.org) สำหรับวิธี A
+3. บัญชี GitHub สำหรับวิธี B
 
-เลือกได้ 2 วิธี: **A. ใช้ Wrangler CLI** (เร็วที่สุด) หรือ **B. ใช้ GitHub + Cloudflare Dashboard** (deploy อัตโนมัติทุกครั้งที่ push)
+**แนะนำวิธี B (GitHub)** ถ้าไม่ถนัดพิมพ์คำสั่ง เพราะครั้งต่อไปอัปเดตแค่อัปโหลดไฟล์บนเว็บ GitHub ก็พอ
 
-> ⚠️ การ "ลากไฟล์ขึ้น" (Direct Upload แบบลากวาง) ใน Dashboard **ไม่รองรับโฟลเดอร์ `functions/`** จึงทำให้ API ไม่ทำงาน ให้ใช้วิธี A หรือ B เท่านั้น
+> ⚠️ การ "ลากไฟล์ขึ้น" (Direct Upload) ในหน้า Cloudflare Pages **ไม่รองรับโฟลเดอร์ `functions/`** ทำให้ API ไม่ทำงาน ให้ใช้วิธี A หรือ B เท่านั้น
 
 ---
 
-### วิธี A: Wrangler CLI (แนะนำ)
-
-เปิด Terminal (Windows ใช้ PowerShell) แล้วเข้าโฟลเดอร์โปรเจกต์
+### วิธี A: ใช้คำสั่ง Wrangler
 
 ```bash
 cd agri-match
-npm install                       # ติดตั้ง wrangler (เครื่องมือ CLI ของ Cloudflare)
+npm install                                   # ติดตั้งเครื่องมือ (ครั้งแรกครั้งเดียว)
+npx wrangler login                            # ล็อกอิน Cloudflare (เปิดเบราว์เซอร์ให้กดอนุญาต)
+npx wrangler d1 create agri-match-db          # สร้างฐานข้อมูล จะได้ database_id
 ```
-
-**1) ล็อกอิน Cloudflare**
-```bash
-npx wrangler login                # จะเปิดเบราว์เซอร์ให้กดอนุญาต
-```
-
-**2) สร้างฐานข้อมูล D1**
-```bash
-npx wrangler d1 create agri-match-db
-```
-คำสั่งนี้จะแสดง `database_id` (รูปแบบ `xxxxxxxx-xxxx-...`) ให้คัดลอกไปวางแทน `REPLACE_WITH_YOUR_DATABASE_ID` ในไฟล์ `wrangler.toml`
-
-**3) สร้างตาราง**
-```bash
-npx wrangler d1 execute agri-match-db --remote --file=./schema.sql
-# (ไม่บังคับ) ใส่ข้อมูลตัวอย่างเพื่อทดลอง
-npx wrangler d1 execute agri-match-db --remote --file=./seed-sample.sql
-```
-
-**4) ทดสอบในเครื่องก่อน (ไม่บังคับ)**
-```bash
-npm run db:init:local             # สร้างตารางในฐานข้อมูลจำลองบนเครื่อง
-npm run db:seed:local             # ใส่ข้อมูลตัวอย่าง
-npm run dev                       # เปิด http://localhost:8788
-```
-
-**5) สร้างโปรเจกต์ Pages แล้ว Deploy**
+1. เปลี่ยนชื่อไฟล์ `wrangler.example.toml` เป็น `wrangler.toml`
+2. เปิด `wrangler.toml` แล้วนำ `database_id` ที่ได้มาวางแทน `REPLACE_WITH_YOUR_DATABASE_ID`
+3. สร้างโปรเจกต์และ deploy:
 ```bash
 npx wrangler pages project create agri-match --production-branch main
 npx wrangler pages deploy
 ```
-เมื่อเสร็จจะได้ URL ประมาณ `https://agri-match.pages.dev` 🎉
+เสร็จแล้วจะได้ URL ประมาณ `https://agri-match.pages.dev` 🎉 ตารางในฐานข้อมูลจะถูกสร้างให้เองตอนเปิดเว็บครั้งแรก
 
-**6) ตั้งค่าลับ (แนะนำ แต่ไม่บังคับ)**
+ทดลองในเครื่องก่อนได้ (ไม่บังคับ): `npm run dev` แล้วเปิด http://localhost:8788
+ใส่ข้อมูลตัวอย่าง (ไม่บังคับ ทำหลังเปิดเว็บครั้งแรกแล้ว): `npx wrangler d1 execute agri-match-db --remote --file=./seed-sample.sql`
+
+**ค่าลับ (แนะนำ ไม่บังคับ)**
 ```bash
 npx wrangler pages secret put IP_SALT       # พิมพ์ข้อความสุ่มยาวๆ ใช้แฮช IP
 npx wrangler pages secret put PIN_PEPPER    # พิมพ์ข้อความสุ่มยาวๆ อีกชุด
-npx wrangler pages deploy                   # deploy ใหม่ให้ค่าลับมีผล
+npx wrangler pages deploy
 ```
-> ⚠️ ควรตั้ง `PIN_PEPPER` **ก่อนเปิดให้คนใช้งานจริง** ถ้าตั้งหรือเปลี่ยนภายหลัง PIN ของประกาศเดิมจะใช้ไม่ได้
-
-ครั้งต่อไปที่แก้โค้ด สั่งแค่ `npx wrangler pages deploy` ก็พอ
+> ⚠️ ตั้ง `PIN_PEPPER` **ก่อนเปิดให้คนใช้จริง** ถ้าตั้งหรือเปลี่ยนภายหลัง PIN ของประกาศเดิมจะใช้ไม่ได้
 
 ---
 
-### วิธี B: GitHub + Cloudflare Dashboard
+### วิธี B: GitHub + Cloudflare Dashboard (ไม่ต้องพิมพ์คำสั่ง)
 
-**1) สร้างฐานข้อมูล D1 บน Dashboard**
-1. เข้า https://dash.cloudflare.com → เมนู **Storage & Databases → D1 SQL Database**
-2. กด **Create** → ตั้งชื่อ `agri-match-db` → Create
-3. ในหน้าฐานข้อมูล ให้คัดลอก **Database ID**
-4. ไปที่แท็บ **Console** → คัดลอกเนื้อหาทั้งหมดใน `schema.sql` มาวาง → กด **Execute**
-   (ถ้าต้องการข้อมูลตัวอย่าง ให้วาง `seed-sample.sql` แล้วกด Execute อีกครั้ง)
+**1) สร้างฐานข้อมูล**: Dashboard → **Storage & Databases → D1 SQL Database** → **Create** → ตั้งชื่อ `agri-match-db` → คัดลอก **Database ID**
+(ไม่ต้องสร้างตารางเอง ระบบสร้างให้อัตโนมัติ)
 
 **2) เตรียมโค้ดบน GitHub**
-1. เปิด `wrangler.toml` แล้วใส่ Database ID ที่คัดลอกไว้แทน `REPLACE_WITH_YOUR_DATABASE_ID`
-2. สร้าง repository ใหม่บน GitHub แล้วอัปโหลดไฟล์ทั้งหมดในโปรเจกต์ (ไม่ต้องรวม `node_modules/`)
+1. เปลี่ยนชื่อไฟล์ `wrangler.example.toml` เป็น `wrangler.toml` แล้วใส่ Database ID แทน `REPLACE_WITH_YOUR_DATABASE_ID`
+2. สร้าง repository ใหม่บน github.com → **Add file → Upload files** → ลากไฟล์ทั้งหมดในโปรเจกต์ไปวาง (ไม่ต้องรวม `node_modules`) → Commit
 
 **3) สร้างโปรเจกต์ Pages**
-1. Dashboard → **Workers & Pages** → **Create application** → เลือกแท็บ/ตัวเลือก **Pages** → **Connect to Git** (Import an existing Git repository)
-2. เลือก repository ที่สร้างไว้
-3. ตั้งค่า build ดังนี้:
-   - Framework preset: **None**
-   - Build command: *(เว้นว่าง)*
-   - Build output directory: `public`
-4. กด **Save and Deploy**
+1. Dashboard → **Workers & Pages** → **Create application** → เลือก **Pages** → **Connect to Git** แล้วเลือก repository
+2. Framework preset: **None** · Build command: *(เว้นว่าง)* · Build output directory: `public`
+3. กด **Save and Deploy**
 
-**4) ตรวจสอบ D1 binding**
-- ถ้าใส่ `database_id` ใน `wrangler.toml` แล้ว Cloudflare จะผูกฐานข้อมูลเป็นชื่อ `DB` ให้เองอัตโนมัติ
-- ตรวจได้ที่ โปรเจกต์ Pages → **Settings → Bindings** ต้องเห็น D1 database ชื่อ `DB` → `agri-match-db`
-- ถ้าเลือกลบไฟล์ `wrangler.toml` ออกแล้วตั้งค่าเองผ่าน Dashboard: ให้ไปที่ **Settings → Bindings → Add → D1 database**, Variable name = `DB` แล้ว **Deploy ใหม่** (Deployments → Retry deployment)
+**4) ตรวจสอบ D1 binding**: โปรเจกต์ → **Settings → Bindings** ต้องเห็น D1 ชื่อ `DB` → `agri-match-db`
+(ถ้าใส่ Database ID ใน `wrangler.toml` ถูกต้อง Cloudflare จะผูกให้เอง)
 
-**5) ค่าลับ (ไม่บังคับ):** Settings → **Variables and Secrets** → เพิ่ม `IP_SALT` และ `PIN_PEPPER` (ชนิด Secret) แล้ว deploy ใหม่
+**5) ค่าลับ (ไม่บังคับ)**: Settings → **Variables and Secrets** → เพิ่ม `IP_SALT` และ `PIN_PEPPER` ชนิด Secret แล้ว deploy ใหม่
 
-หลังจากนี้ ทุกครั้งที่ push ขึ้น GitHub เว็บจะ deploy ใหม่อัตโนมัติ
+หลังจากนี้ ทุกครั้งที่อัปโหลดไฟล์ใหม่ขึ้น GitHub เว็บจะอัปเดตเองอัตโนมัติ
 
 ---
 
-### ตรวจสอบหลัง Deploy
-- เปิด `https://<ชื่อโปรเจกต์>.pages.dev/api/meta` ต้องเห็น JSON ที่มี `"ok":true`
-- เปิด `https://<ชื่อโปรเจกต์>.pages.dev/api/listings` ต้องเห็น `"items":[...]`
-- ถ้าเจอ error 500 ส่วนใหญ่เกิดจาก **ยังไม่ได้รัน schema.sql** หรือ **binding ไม่ได้ชื่อ `DB`**
-- ดู log แบบ realtime ได้ด้วยคำสั่ง `npx wrangler pages deployment tail`
+### 🩺 ตรวจสอบและแก้ปัญหา
+เปิด **`https://<ชื่อโปรเจกต์>.pages.dev/api/health`**
 
-ต้องการใช้โดเมนของตัวเอง: โปรเจกต์ Pages → **Custom domains** → Set up a custom domain
+| ข้อความที่เห็น | ความหมาย / วิธีแก้ |
+|---|---|
+| `ระบบพร้อมใช้งาน` | ใช้งานได้ปกติ ✅ |
+| `ยังไม่ได้เชื่อมฐานข้อมูล…` | ยังไม่ได้ผูก D1: ตรวจ `database_id` ใน `wrangler.toml` หรือ Settings → Bindings ต้องมีชื่อ `DB` แล้ว deploy ใหม่ |
+| `ตั้งค่าฐานข้อมูลอัตโนมัติไม่สำเร็จ…` | คัดลอกข้อความทั้งหมดส่งให้ผู้พัฒนา (ข้อมูลเดิมไม่เสียหาย) |
+| หน้าเว็บขึ้น `ลงประกาศถี่เกินไป…` | ลงเกิน 10 ประกาศต่อชั่วโมงจาก IP เดียวกัน ให้รอ 1 ชั่วโมง หรือปรับ `postsPerHourPerIp` ใน `lib/shared.js` |
+| ฟอร์มขึ้น `กรุณาแก้ไขข้อมูลต่อไปนี้` | กรอกไม่ครบ แก้ตามรายการที่แสดงท้ายฟอร์ม |
+
+ดู log การทำงานแบบ realtime: `npx wrangler pages deployment tail` · ใช้โดเมนของตัวเอง: โปรเจกต์ → **Custom domains**
+
+> 💾 สำรองข้อมูลได้ด้วย `npx wrangler d1 export agri-match-db --remote --output=backup.sql` และ D1 แผนฟรีย้อนเวลากู้ข้อมูลได้ 7 วัน (Time Travel)
 
 ---
 
@@ -154,12 +171,14 @@ npx wrangler pages deploy                   # deploy ใหม่ให้ค่
 |---|---|---|
 | GET | `/api/listings` | ดึงรายการที่ไม่ได้ซ่อน + จำนวนต่อบทบาท |
 | POST | `/api/listings` | ลงประกาศใหม่ (ตรวจข้อมูลทุกช่อง) |
+| POST | `/api/listings/:id` | ตรวจ PIN แล้วส่งข้อมูลเต็มกลับเพื่อนำไปแก้ไข (ดึงประกาศที่ซ่อนอยู่ได้ด้วย) `{ "pin": "1234" }` |
+| PUT | `/api/listings/:id` | แก้ไขประกาศ: ส่งข้อมูลครบชุดเหมือน POST โดย `pin` = PIN ปัจจุบัน และใส่ `new_pin` ได้ถ้าต้องการเปลี่ยน |
 | PATCH | `/api/listings/:id` | ซ่อน/แสดงประกาศ `{ "pin": "1234", "hidden": true }` |
 | DELETE | `/api/listings/:id` | ลบถาวร `{ "pin": "1234" }` |
 | GET | `/api/meta` | ค่าคงที่ (บทบาท, วัสดุ, หน่วย, 77 จังหวัด) + อำเภอ/ตำบลที่มีในระบบ |
 
 **Query params ของ GET /api/listings:** `role` (all, buyer, seller, baler_provider, baler_customer) ·
-`material` (all, rice_straw, corn_cob, cane_leaf, cassava_pulp, other) · `province` (ชื่อเต็ม) ·
+`category` (all, residue, product, crop, agri_input) · `material` (รหัสชนิด ดูทั้งหมดที่ `/api/meta`) · `cert` (all, gap, organic, other) · `bale_shape` (all, square, round) · `province` (ชื่อเต็ม) ·
 `district`, `subdistrict` (ค้นหาบางส่วนของชื่อ) · `q` (คำค้นทั่วไป) · `limit` (1–1000, ค่าเริ่มต้น 500)
 
 ตัวอย่าง: `/api/listings?role=seller&material=rice_straw&province=นครสวรรค์`
@@ -167,17 +186,23 @@ npx wrangler pages deploy                   # deploy ใหม่ให้ค่
 **ตัวอย่าง POST body**
 ```json
 {
-  "role": "seller", "material": "rice_straw",
+  "role": "seller", "category": "residue", "material": "rice_straw",
   "quantity": 500, "quantity_unit": "ก้อน",
   "price": 35, "price_unit": "บาท/ก้อน",
+  "bale_shape": "square", "bale_weight_kg": 20, "bale_size": "35×45×80 ซม.",
   "details": "ฟางอัดก้อนเหลี่ยม แห้งสนิท",
   "contact_name": "สมชาย", "phone": "0812345678", "line_id": "somchai.farm",
   "province": "นครสวรรค์", "district": "เมืองนครสวรรค์", "subdistrict": "นครสวรรค์ตก",
   "lat": 15.7047, "lng": 100.1372, "pin": "1234"
 }
 ```
-- หน่วยปริมาณที่รับ: ตัน, ก้อน, ไร่, กิโลกรัม
-- หน่วยราคาที่รับ: บาท/ตัน, บาท/ก้อน, บาท/ไร่, บาท/กิโลกรัม, บาท (เหมาจ่าย)
+- หน่วยปริมาณที่รับ: ตัน, กิโลกรัม, ก้อน, กระสอบ, คิว (ลบ.ม.), ไร่
+- หน่วยราคาที่รับ: บาท/ตัน, บาท/กิโลกรัม, บาท/ก้อน, บาท/กระสอบ, บาท/คิว, บาท/ไร่, บาท (เหมาจ่าย)
+- `category` = `residue` | `crop` | `agri_input` (ไม่ส่งมา = `residue`) และ `material` ต้องเป็นชนิดของประเภทนั้น
+- รหัสชนิด: วัสดุเหลือใช้ `rice_straw, corn_cob, cane_leaf, cassava_pulp, other` · พืช `rice, sugarcane, cassava, feed_corn, vegetable, crop_other` · วัสดุการเกษตร `chicken_manure, cow_manure, goat_manure, pig_manure, biochar, input_other`
+- `material_other` = ชนิด/พันธุ์/รายละเอียด (บังคับเมื่อเลือกชนิด "อื่นๆ")
+- สินค้าเกษตรส่ง `"certifications": ["gap", "organic", "other"]` และ `"cert_other": "PGS"` ได้ (บทบาทรับอัดก้อนใช้ได้เฉพาะ `residue`)
+- ข้อมูลก้อนไม่บังคับ: `bale_shape` = `square` (ทรงสี่เหลี่ยม) หรือ `round` (ทรงกลม), `bale_weight_kg` = 1–2000, `bale_size` = ข้อความไม่เกิน 40 ตัวอักษร (ถ้าไม่ระบุทรงก้อน ระบบจะไม่บันทึกน้ำหนักและขนาด)
 - ปริมาณและราคาไม่บังคับกรอก (ถ้าไม่กรอกราคาจะแสดงเป็น "ราคาตามตกลง")
 - ต้องกรอกเบอร์โทรหรือ LINE อย่างน้อย 1 ช่องทาง และพิกัดต้องอยู่ในประเทศไทย
 - ถ้าข้อมูลผิด API จะตอบ `422` พร้อม `fields` ที่บอกว่าช่องไหนผิด (หน้าเว็บนำไปแสดงใต้ช่องนั้นๆ)
@@ -215,8 +240,10 @@ npx wrangler pages deploy                   # deploy ใหม่ให้ค่
   ให้นำชุดข้อมูลเปิด (เช่น repo `thai-province-data` บน GitHub) มาเก็บเป็น JSON ใน `public/` แล้วเชื่อมกับฟอร์ม
 
 ## 🛠️ ปรับแต่ง
-- **เพิ่มชนิดวัสดุ:** แก้ `MATERIALS` ใน `lib/shared.js` และแก้ `CHECK (material IN (...))` ใน `schema.sql`
-  (ถ้ามีตารางในระบบจริงแล้ว ให้สร้างตารางใหม่ด้วย schema ที่แก้แล้วแล้วย้ายข้อมูล หรือเปลี่ยนวัสดุใหม่ให้ใช้ `other` ไปก่อน)
+- **วิธีแก้ไขประกาศ (สำหรับผู้ใช้):** กด "แก้ไข/ซ่อน/ลบ" ที่การ์ดหรือ Popup (หรือปุ่ม "จัดการประกาศของฉัน") → ใส่ PIN → กด ✏️ แก้ไข → แก้แล้วกดบันทึก
+- **เพิ่มรูปแบบก้อน:** แก้ `BALE_SHAPES` ใน `lib/shared.js` และข้อจำกัด `bale_shape` ใน `lib/migrate.js` (ตารางที่สร้างแล้วต้องปรับโครงสร้างเพิ่ม แนะนำให้ปรึกษาผู้พัฒนา)
+- **เพิ่มชนิดสินค้า:** เพิ่มใน `MATERIAL_GROUPS` ที่ `lib/shared.js` (ไม่ต้องแก้ฐานข้อมูล) แล้วผูกรูปหมุดที่ `MATERIAL_ICON` ใน `public/js/icons.js` (ถ้าไม่ผูก จะใช้รูปต้นกล้าแทน)
+- **เพิ่มการรับรอง:** เพิ่มใน `CERTIFICATIONS` ที่ `lib/shared.js`
 - **เปลี่ยนหน่วย/จังหวัด:** แก้ใน `lib/shared.js` จุดเดียว หน้าเว็บจะดึงค่าผ่าน `/api/meta` เอง
 - **ลบข้อมูลตัวอย่าง:** `npx wrangler d1 execute agri-match-db --remote --command "DELETE FROM listings WHERE contact_name LIKE '%(ตัวอย่าง)%'"`
 - **สีหมุด:** ตัวแปร `--c-buyer`, `--c-seller`, `--c-baler_provider`, `--c-baler_customer` ใน `public/css/style.css`

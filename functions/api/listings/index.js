@@ -1,15 +1,18 @@
 // GET  /api/listings  — ดึงรายการ (รองรับตัวกรอง)
 // POST /api/listings  — ลงประกาศใหม่
 import {
-  ROLES, MATERIALS, PUBLIC_COLUMNS, SECURITY, LIMITS,
+  ROLES, MATERIALS, BALE_SHAPES, CATEGORIES, CERTIFICATIONS, PUBLIC_COLUMNS, SECURITY, LIMITS,
   json, errorJson, cleanText, likeEscape, validateListing,
-  readJsonBody, sha256Hex, randomHex, hashPin, clientIp,
+  readJsonBody, sha256Hex, randomHex, hashPin, clientIp, dbErrorMessage,
 } from '../../../lib/shared.js';
 
 /**
  * Query params ที่รองรับ:
  *   role        = all | buyer | seller | baler_provider | baler_customer
- *   material    = all | rice_straw | corn_cob | cane_leaf | cassava_pulp | other
+ *   category    = all | residue (วัสดุเหลือใช้) | product (สินค้าเกษตรทั้งหมด) | crop (พืช) | agri_input (วัสดุการเกษตร)
+ *   material    = all | รหัสชนิด เช่น rice_straw, rice, sugarcane, chicken_manure (ดูทั้งหมดที่ /api/meta)
+ *   cert        = all | gap | organic | other
+ *   bale_shape  = all | square | round
  *   province    = ชื่อจังหวัด (ตรงตัว)
  *   district    = อำเภอ (ค้นหาบางส่วน)
  *   subdistrict = ตำบล (ค้นหาบางส่วน)
@@ -38,11 +41,34 @@ async function queryListings({ request, env }) {
   const where = ['is_hidden = 0'];
   const args = [];
 
+  const category = p.get('category') || 'all';
+  if (category === 'product') {
+    where.push("category IN ('crop', 'agri_input')");
+  } else if (category !== 'all') {
+    if (!Object.hasOwn(CATEGORIES, category)) return errorJson('ประเภทประกาศไม่ถูกต้อง');
+    where.push('category = ?');
+    args.push(category);
+  }
+
+  const cert = p.get('cert') || 'all';
+  if (cert !== 'all') {
+    if (!Object.hasOwn(CERTIFICATIONS, cert)) return errorJson('การรับรองไม่ถูกต้อง');
+    where.push("(',' || certifications || ',') LIKE ?"); // cert มาจาก whitelist จึงไม่มีอักขระพิเศษของ LIKE
+    args.push(`%,${cert},%`);
+  }
+
   const material = p.get('material') || 'all';
   if (material !== 'all') {
     if (!Object.hasOwn(MATERIALS, material)) return errorJson('ชนิดวัสดุไม่ถูกต้อง');
     where.push('material = ?');
     args.push(material);
+  }
+
+  const baleShape = p.get('bale_shape') || 'all';
+  if (baleShape !== 'all') {
+    if (!Object.hasOwn(BALE_SHAPES, baleShape)) return errorJson('ทรงก้อนไม่ถูกต้อง');
+    where.push('bale_shape = ?');
+    args.push(baleShape);
   }
 
   const province = cleanText(p.get('province')).slice(0, LIMITS.area);
@@ -61,7 +87,7 @@ async function queryListings({ request, env }) {
 
   const q = cleanText(p.get('q')).slice(0, LIMITS.query);
   if (q) {
-    const cols = ['contact_name', 'details', 'material_other', 'province', 'district', 'subdistrict'];
+    const cols = ['contact_name', 'details', 'material_other', 'cert_other', 'province', 'district', 'subdistrict'];
     where.push('(' + cols.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')');
     const like = `%${likeEscape(q)}%`;
     cols.forEach(() => args.push(like));
@@ -92,7 +118,7 @@ async function queryListings({ request, env }) {
     return json({ ok: true, items: list.results, counts: countMap });
   } catch (err) {
     console.error('GET /api/listings', err);
-    return errorJson('ไม่สามารถดึงข้อมูลได้ในขณะนี้', 500);
+    return errorJson(dbErrorMessage(err, 'ไม่สามารถดึงข้อมูลได้ในขณะนี้'), 500);
   }
 }
 
@@ -123,13 +149,13 @@ export async function onRequestPost({ request, env }) {
 
     const result = await env.DB.prepare(
       `INSERT INTO listings
-        (role, material, material_other, quantity, quantity_unit, details, price, price_unit,
-         contact_name, phone, line_id, province, district, subdistrict, lat, lng,
+        (role, category, material, material_other, certifications, cert_other, quantity, quantity_unit, details, price, price_unit,
+         bale_shape, bale_weight_kg, bale_size, contact_name, phone, line_id, province, district, subdistrict, lat, lng,
          pin_hash, pin_salt, ip_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
-      data.role, data.material, data.material_other, data.quantity, data.quantity_unit, data.details,
-      data.price, data.price_unit, data.contact_name, data.phone, data.line_id,
+      data.role, data.category, data.material, data.material_other, data.certifications, data.cert_other, data.quantity, data.quantity_unit, data.details,
+      data.price, data.price_unit, data.bale_shape, data.bale_weight_kg, data.bale_size, data.contact_name, data.phone, data.line_id,
       data.province, data.district, data.subdistrict, data.lat, data.lng,
       pinHash, salt, ipHash
     ).run();
@@ -137,6 +163,6 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, id: result.meta.last_row_id }, 201);
   } catch (err) {
     console.error('POST /api/listings', err);
-    return errorJson('บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่', 500);
+    return errorJson(dbErrorMessage(err, 'บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่'), 500);
   }
 }

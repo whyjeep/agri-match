@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>เกษตรจับคู่ · ตลาดวัสดุเหลือใช้ทางการเกษตร & บริการรับอัดก้อน</title>
-  <meta name="description" content="จับคู่ผู้ซื้อ ผู้ขาย ฟางข้าว ซังข้าวโพด ใบอ้อย กากมัน และบริการรับอัดก้อน บนแผนที่ ฟรี">
+  <title>Agri-Match · จับคู่ธุรกิจเกษตร</title>
+  <meta name="description" content="Agri-Match จับคู่ธุรกิจเกษตร: ผู้ซื้อ ผู้ขาย วัสดุเหลือใช้ทางการเกษตร สินค้าเกษตร และบริการรับอัดก้อน บนแผนที่ ฟรี">
   <meta name="theme-color" content="#2f6b3a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BE%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
@@ -17,8 +17,8 @@
     <div class="brand">
       <span class="brand-logo" aria-hidden="true">🌾</span>
       <div>
-        <h1>เกษตรจับคู่</h1>
-        <p>ตลาดวัสดุเหลือใช้ทางการเกษตร & บริการรับอัดก้อน</p>
+        <h1>Agri-Match</h1>
+        <p>จับคู่ธุรกิจเกษตร · วัสดุเหลือใช้ สินค้าเกษตร & บริการรับอัดก้อน</p>
       </div>
     </div>
     <div class="top-actions">
@@ -39,7 +39,10 @@
     <div class="role-tabs" id="roleTabs" role="tablist" aria-label="เลือกกลุ่ม"></div>
 
     <div class="filter-row">
-      <label><span>ชนิดวัสดุ</span><select id="fMaterial"></select></label>
+      <label><span>ประเภทประกาศ</span><select id="fCategory"></select></label>
+      <label><span>ชนิด</span><select id="fMaterial"></select></label>
+      <label><span>การรับรอง</span><select id="fCert"></select></label>
+      <label><span>รูปแบบก้อน</span><select id="fBale"></select></label>
       <label><span>จังหวัด</span><select id="fProvince"></select></label>
       <label><span>อำเภอ</span><input id="fDistrict" list="dlDistrictFilter" placeholder="ทุกอำเภอ" maxlength="60" autocomplete="off"></label>
       <label><span>ตำบล</span><input id="fSubdistrict" list="dlSubdistrictFilter" placeholder="ทุกตำบล" maxlength="60" autocomplete="off"></label>
@@ -82,17 +85,40 @@
         </fieldset>
 
         <fieldset>
-          <legend>2. วัสดุ ปริมาณ และราคา</legend>
+          <legend>2. ประเภทประกาศและชนิด <span class="req">*</span></legend>
+          <div class="seg" id="typePick" role="radiogroup" aria-label="ประเภทประกาศ">
+            <label><input type="radio" name="listing_type" value="residue" checked><span>♻️ วัสดุเหลือใช้ทางการเกษตร</span></label>
+            <label><input type="radio" name="listing_type" value="product"><span>🧺 สินค้าเกษตร</span></label>
+          </div>
+          <div class="seg seg-sub" id="kindPick" role="radiogroup" aria-label="ประเภทสินค้าเกษตร" hidden>
+            <label><input type="radio" name="product_kind" value="crop" checked><span>🌱 พืช</span></label>
+            <label><input type="radio" name="product_kind" value="agri_input"><span>🧪 วัสดุการเกษตร</span></label>
+          </div>
+          <small class="hint" id="balingNote" hidden>บริการรับอัดก้อนใช้กับวัสดุเหลือใช้ทางการเกษตรเท่านั้น</small>
+          <small class="err" data-err="category"></small>
           <div class="grid-2">
-            <label><span>ชนิดวัสดุ <span class="req">*</span></span>
+            <label><span id="materialLabel">ชนิดวัสดุ <span class="req">*</span></span>
               <select name="material" id="material" required></select>
               <small class="err" data-err="material"></small>
             </label>
-            <label id="materialOtherWrap" hidden><span>ระบุชนิดวัสดุ <span class="req">*</span></span>
-              <input name="material_other" maxlength="60" placeholder="เช่น แกลบ, เปลือกข้าวโพด">
+            <label id="materialOtherWrap" hidden><span id="materialOtherLabel">ระบุชนิด</span>
+              <input name="material_other" id="materialOther" maxlength="60">
               <small class="err" data-err="material_other"></small>
             </label>
           </div>
+          <div id="certWrap" hidden>
+            <span class="field-title">การรับรองมาตรฐาน (ถ้ามี เลือกได้หลายข้อ)</span>
+            <div class="checks" id="certPick"></div>
+            <label id="certOtherWrap" hidden><span>ระบุการรับรองอื่นๆ <span class="req">*</span></span>
+              <input name="cert_other" maxlength="60" placeholder="เช่น PGS, Organic Thailand, มกษ.">
+              <small class="err" data-err="cert_other"></small>
+            </label>
+            <small class="err" data-err="certifications"></small>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. ปริมาณ ราคา และรายละเอียด</legend>
           <div class="grid-2">
             <label><span id="qtyLabel">ปริมาณ</span>
               <div class="input-unit">
@@ -109,14 +135,28 @@
               <small class="err" data-err="price"></small><small class="err" data-err="price_unit"></small>
             </label>
           </div>
+          <div class="grid-3 bale-row" id="baleRow">
+            <label>รูปแบบก้อน (ถ้ามี)
+              <select name="bale_shape" id="baleShape"></select>
+              <small class="err" data-err="bale_shape"></small>
+            </label>
+            <label class="bale-dep" hidden>น้ำหนักต่อก้อน (กก.)
+              <input name="bale_weight_kg" type="number" inputmode="decimal" min="1" max="2000" step="any" placeholder="เช่น 200">
+              <small class="err" data-err="bale_weight_kg"></small>
+            </label>
+            <label class="bale-dep" hidden>ขนาดก้อน (ถ้ามี)
+              <input name="bale_size" id="baleSize" maxlength="40" placeholder="เช่น 35×45×80 ซม.">
+              <small class="err" data-err="bale_size"></small>
+            </label>
+          </div>
           <label>รายละเอียด
-            <textarea name="details" rows="3" maxlength="1000" placeholder="เช่น ฟางอัดก้อนเหลี่ยม แห้งสนิท พร้อมขนส่ง / มีรถอัดก้อน 2 คัน รับงานในอำเภอใกล้เคียง"></textarea>
+            <textarea name="details" rows="3" maxlength="1000" placeholder="เช่น คุณภาพ ความชื้น ช่วงเวลาที่มีสินค้า/ต้องการ การขนส่ง เงื่อนไขการชำระเงิน"></textarea>
             <small class="err" data-err="details"></small>
           </label>
         </fieldset>
 
         <fieldset>
-          <legend>3. ข้อมูลติดต่อ</legend>
+          <legend>4. ข้อมูลติดต่อ</legend>
           <label><span>ชื่อผู้ติดต่อ <span class="req">*</span></span>
             <input name="contact_name" maxlength="80" autocomplete="name" required>
             <small class="err" data-err="contact_name"></small>
@@ -135,7 +175,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>4. พื้นที่และพิกัด</legend>
+          <legend>5. พื้นที่และพิกัด</legend>
           <div class="grid-3">
             <label><span>จังหวัด <span class="req">*</span></span>
               <select name="province" id="province" required></select>
@@ -170,19 +210,19 @@
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>5. รหัส PIN 4 หลัก <span class="req">*</span></legend>
+        <fieldset id="pinSection">
+          <legend id="pinLegend">6. รหัส PIN 4 หลัก <span class="req">*</span></legend>
           <div class="grid-2">
-            <label>PIN
+            <label><span id="pinLabel">PIN</span>
               <input name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="new-password" required>
               <small class="err" data-err="pin"></small>
             </label>
-            <label>ยืนยัน PIN
+            <label><span id="pin2Label">ยืนยัน PIN</span>
               <input name="pin2" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="new-password" required>
               <small class="err" data-err="pin2"></small>
             </label>
           </div>
-          <small class="hint">ใช้สำหรับซ่อนหรือลบประกาศของคุณภายหลัง กรุณาจำไว้ (ระบบกู้คืน PIN ไม่ได้)</small>
+          <small class="hint" id="pinHint">ใช้สำหรับแก้ไข ซ่อน หรือลบประกาศของคุณภายหลัง กรุณาจำไว้ (ระบบกู้คืน PIN ไม่ได้)</small>
         </fieldset>
 
         <!-- honeypot กันบอท: ซ่อนจากผู้ใช้จริง -->
@@ -224,6 +264,7 @@
         <p class="form-error" id="manageError" role="alert"></p>
       </div>
       <footer class="modal-foot wrap">
+        <button type="submit" class="btn btn-primary" data-action="edit">✏️ แก้ไข</button>
         <button type="submit" class="btn btn-ghost" data-action="hide">🙈 ซ่อน</button>
         <button type="submit" class="btn btn-ghost" data-action="show">👁️ แสดงอีกครั้ง</button>
         <button type="submit" class="btn btn-danger" data-action="delete">🗑️ ลบถาวร</button>

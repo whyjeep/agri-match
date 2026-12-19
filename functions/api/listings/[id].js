@@ -1,6 +1,10 @@
-// DELETE /api/listings/:id   body: { "pin": "1234" }                    — ลบถาวร
+// POST   /api/listings/:id   body: { "pin": "1234" }                    — ตรวจ PIN แล้วส่งข้อมูลเต็มกลับ (ใช้ก่อนแก้ไข รวมถึงประกาศที่ซ่อนอยู่)
+// PUT    /api/listings/:id   body: { ...ข้อมูลประกาศ, "pin": "1234", "new_pin": "5678"(ไม่บังคับ) } — แก้ไขประกาศ
 // PATCH  /api/listings/:id   body: { "pin": "1234", "hidden": true }    — ซ่อน / แสดงอีกครั้ง
-import { SECURITY, json, errorJson, readJsonBody, hashPin, safeEqual } from '../../../lib/shared.js';
+// DELETE /api/listings/:id   body: { "pin": "1234" }                    — ลบถาวร
+import {
+  SECURITY, PUBLIC_COLUMNS, json, errorJson, readJsonBody, hashPin, safeEqual, randomHex, validateListing, dbErrorMessage,
+} from '../../../lib/shared.js';
 
 function parseId(params) {
   const raw = String(params.id ?? '');
@@ -57,7 +61,7 @@ export async function onRequestDelete({ request, env, params }) {
     return json({ ok: true, id, deleted: true });
   } catch (err) {
     console.error('DELETE /api/listings/:id', err);
-    return errorJson('ลบไม่สำเร็จ กรุณาลองใหม่', 500);
+    return errorJson(dbErrorMessage(err, 'ลบไม่สำเร็จ กรุณาลองใหม่'), 500);
   }
 }
 
@@ -73,12 +77,77 @@ export async function onRequestPatch({ request, env, params }) {
     const denied = await verifyOwner(env, id, body.pin);
     if (denied) return denied;
     await env.DB
-      .prepare("UPDATE listings SET is_hidden = ?, updated_at = datetime('now') WHERE id = ?")
+      .prepare("UPDATE listings SET is_hidden = ? WHERE id = ?")
       .bind(body.hidden ? 1 : 0, id)
       .run();
     return json({ ok: true, id, hidden: body.hidden });
   } catch (err) {
     console.error('PATCH /api/listings/:id', err);
-    return errorJson('บันทึกไม่สำเร็จ กรุณาลองใหม่', 500);
+    return errorJson(dbErrorMessage(err, 'บันทึกไม่สำเร็จ กรุณาลองใหม่'), 500);
+  }
+}
+
+export async function onRequestPost({ request, env, params }) {
+  const id = parseId(params);
+  if (id === null) return errorJson('รหัสประกาศไม่ถูกต้อง', 400);
+
+  const { body, error } = await readJsonBody(request);
+  if (error) return error;
+
+  try {
+    const denied = await verifyOwner(env, id, body.pin);
+    if (denied) return denied;
+    const item = await env.DB
+      .prepare(`SELECT ${PUBLIC_COLUMNS}, is_hidden FROM listings WHERE id = ?`)
+      .bind(id)
+      .first();
+    return json({ ok: true, item });
+  } catch (err) {
+    console.error('POST /api/listings/:id', err);
+    return errorJson(dbErrorMessage(err, 'ดึงข้อมูลไม่สำเร็จ กรุณาลองใหม่'), 500);
+  }
+}
+
+export async function onRequestPut({ request, env, params }) {
+  const id = parseId(params);
+  if (id === null) return errorJson('รหัสประกาศไม่ถูกต้อง', 400);
+
+  const { body, error } = await readJsonBody(request);
+  if (error) return error;
+
+  // ตรวจข้อมูลชุดเดียวกับตอนลงประกาศ (pin ในที่นี้คือ PIN ปัจจุบัน)
+  const { errors, data } = validateListing(body);
+  const newPin = body.new_pin == null ? '' : String(body.new_pin);
+  if (newPin && !/^\d{4}$/.test(newPin)) errors.new_pin = 'PIN ใหม่ต้องเป็นตัวเลข 4 หลัก';
+  if (Object.keys(errors).length) {
+    return errorJson('ข้อมูลไม่ครบหรือไม่ถูกต้อง', 422, { fields: errors });
+  }
+
+  try {
+    const denied = await verifyOwner(env, id, data.pin);
+    if (denied) return denied;
+
+    const sets = [
+      'role = ?', 'category = ?', 'material = ?', 'material_other = ?', 'certifications = ?', 'cert_other = ?', 'quantity = ?', 'quantity_unit = ?', 'details = ?',
+      'price = ?', 'price_unit = ?', 'bale_shape = ?', 'bale_weight_kg = ?', 'bale_size = ?',
+      'contact_name = ?', 'phone = ?', 'line_id = ?', 'province = ?', 'district = ?', 'subdistrict = ?',
+      'lat = ?', 'lng = ?', "updated_at = datetime('now')",
+    ];
+    const args = [
+      data.role, data.category, data.material, data.material_other, data.certifications, data.cert_other, data.quantity, data.quantity_unit, data.details,
+      data.price, data.price_unit, data.bale_shape, data.bale_weight_kg, data.bale_size,
+      data.contact_name, data.phone, data.line_id, data.province, data.district, data.subdistrict,
+      data.lat, data.lng,
+    ];
+    if (newPin) {
+      const salt = randomHex(16);
+      sets.push('pin_hash = ?', 'pin_salt = ?');
+      args.push(await hashPin(newPin, salt, env.PIN_PEPPER), salt);
+    }
+    await env.DB.prepare(`UPDATE listings SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
+    return json({ ok: true, id, pinChanged: Boolean(newPin) });
+  } catch (err) {
+    console.error('PUT /api/listings/:id', err);
+    return errorJson(dbErrorMessage(err, 'บันทึกการแก้ไขไม่สำเร็จ กรุณาลองใหม่'), 500);
   }
 }

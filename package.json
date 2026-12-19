@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "เว็บจับคู่วัสดุเหลือใช้ทางการเกษตรและบริการรับอัดก้อน (Cloudflare Pages + D1 + Leaflet)",
+  "description": "Agri-Match จับคู่ธุรกิจเกษตร: วัสดุเหลือใช้ สินค้าเกษตร และบริการรับอัดก้อน (Cloudflare Pages + D1 + Leaflet)",
   "scripts": {
     "db:init:local": "wrangler d1 execute agri-match-db --local --file=./schema.sql",
     "db:seed:local": "wrangler d1 execute agri-match-db --local --file=./seed-sample.sql",

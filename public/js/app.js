@@ -1,6 +1,6 @@
 /* global L */
-// เกษตรจับคู่ — หน้าเว็บหลัก (Vanilla JS + Leaflet, ไม่มี build step)
-'use strict';
+// Agri-Match จับคู่ธุรกิจเกษตร — หน้าเว็บหลัก (Vanilla JS + Leaflet, ไม่มี build step)
+import { iconFor } from './icons.js';
 
 // ---------- Utilities ----------
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -71,13 +71,16 @@ const QTY_LABEL = {
 
 const state = {
   meta: null,
-  filters: { role: 'all', material: 'all', province: '', district: '', subdistrict: '', q: '' },
+  filters: { role: 'all', category: 'all', material: 'all', cert: 'all', bale_shape: 'all', province: '', district: '', subdistrict: '', q: '' },
   items: [],
   markers: new Map(), // id -> Leaflet marker
   activeId: null,
   loadCtrl: null,
   cacheBust: 0,
+  editing: null, // { id, pin } เมื่ออยู่ในโหมดแก้ไข
 };
+
+const BALE_SIZE_HINT = { square: 'เช่น 35×45×80 ซม.', round: 'เช่น Ø1.2 × 1.2 ม.' };
 
 let map, cluster, pickMap, pickMarker;
 
@@ -98,17 +101,34 @@ async function init() {
 
 // ---------- Main map ----------
 const iconCache = {};
-function roleIcon(role) {
-  if (!iconCache[role]) {
-    iconCache[role] = L.divIcon({
+/** หมุด: สีตามบทบาท + รูปชนิดสินค้าตรงกลาง (+ ป้ายสัตว์สำหรับมูลสัตว์) */
+function markerIcon(it) {
+  const role = it.role || 'seller';
+  const ic = iconFor(it);
+  const key = `${role}|${ic.key}|${ic.badge}`;
+  if (!iconCache[key]) {
+    iconCache[key] = L.divIcon({
       className: `pin-icon r-${role}`,
-      html: '<span class="pin"></span>',
-      iconSize: [26, 34],
-      iconAnchor: [13, 32],
-      popupAnchor: [0, -30],
+      html: `<div class="mpin"><div class="mpin-head"><span class="mpin-ico">${ic.svg}</span></div>${ic.badge ? `<span class="mpin-badge">${ic.badge}</span>` : ''}</div>`,
+      iconSize: [40, 52],
+      iconAnchor: [20, 51],
+      popupAnchor: [0, -46],
     });
   }
-  return iconCache[role];
+  return iconCache[key];
+}
+/** ไอคอนเล็กสำหรับการ์ด */
+function smallIconHtml(it) {
+  const ic = iconFor(it);
+  return `<span class="ico-sm">${ic.svg}${ic.badge ? `<span class="ico-badge">${ic.badge}</span>` : ''}</span>`;
+}
+/** ข้อมูลจากฟอร์ม ใช้เลือกรูปหมุดบนแผนที่เลือกพิกัด */
+function formIconData() {
+  const form = $('#formAdd');
+  return { role: currentRole() || 'seller', material: form.material.value, bale_shape: form.bale_shape.value };
+}
+function refreshPickIcon() {
+  if (pickMarker) pickMarker.setIcon(markerIcon(formIconData()));
 }
 
 function initMap() {
@@ -131,15 +151,34 @@ function addLegend() {
   const legend = L.control({ position: 'bottomleft' });
   legend.onAdd = () => {
     const div = L.DomUtil.create('div', 'legend');
-    div.innerHTML = ROLE_ORDER.map((r) => `<div class="r-${r}"><i></i>${esc(state.meta.roles[r])}</div>`).join('');
+    div.innerHTML = ROLE_ORDER.map((r) => `<div class="r-${r}"><i></i>${esc(state.meta.roles[r])}</div>`).join('')
+      + '<div class="legend-note">สีหมุด = บทบาท · รูปในหมุด = ชนิดสินค้า</div>';
     return div;
   };
   legend.addTo(map);
 }
 
 // ---------- Rendering helpers ----------
+function isOtherMaterial(code) {
+  return (state.meta.otherMaterials || ['other']).includes(code);
+}
+/** ชื่อที่แสดง: "อื่นๆ" ใช้ชื่อที่ผู้ใช้พิมพ์, ชนิดอื่นแสดง "ข้าว (หอมมะลิ 105)" */
 function materialName(it) {
-  return it.material === 'other' && it.material_other ? it.material_other : state.meta.materials[it.material] || it.material;
+  const label = state.meta.materials[it.material] || it.material;
+  if (isOtherMaterial(it.material)) return it.material_other || label;
+  return it.material_other ? `${label} (${it.material_other})` : label;
+}
+function categoryText(it) {
+  return state.meta.categories?.[it.category || 'residue']?.short || '';
+}
+function certsHtml(it) {
+  if (!it.certifications) return '';
+  const names = state.meta.certifications || {};
+  const badges = String(it.certifications).split(',').filter(Boolean).map((c) => {
+    const label = c === 'other' ? it.cert_other || names.other : names[c] || c;
+    return `<span class="cert cert-${esc(c)}">✓ ${esc(label)}</span>`;
+  });
+  return badges.length ? `<div class="certs">${badges.join('')}</div>` : '';
 }
 function areaText(it) {
   const parts = [];
@@ -154,6 +193,27 @@ function qtyText(it) {
 function priceText(it) {
   return it.price != null ? `${fmtNum(it.price)} ${it.price_unit || 'บาท'}` : 'ราคาตามตกลง';
 }
+function baleText(it) {
+  if (!it.bale_shape) return '';
+  const parts = [`ก้อน${state.meta.baleShapes?.[it.bale_shape] || ''}`];
+  if (it.bale_weight_kg != null) parts.push(`${fmtNum(it.bale_weight_kg)} กก./ก้อน`);
+  if (it.bale_size) parts.push(it.bale_size);
+  return parts.join(' · ');
+}
+/** ลิงก์นำทาง Google Maps (URL ธรรมดา ไม่ต้องใช้ API key ไม่มีค่าใช้จ่าย เปิดแอป Google Maps บนมือถือได้) */
+function navUrl(it) {
+  const lat = Number(it.lat).toFixed(6);
+  const lng = Number(it.lng).toFixed(6);
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+function navHtml(it) {
+  return `<a class="nav-link" href="${esc(navUrl(it))}" target="_blank" rel="noopener noreferrer">🧭 นำทางด้วย Google Maps</a>`;
+}
+function footText(it) {
+  const edited = it.updated_at && it.updated_at !== it.created_at;
+  return `#${esc(it.id)} · ${esc(fmtDate(it.created_at))}${edited ? ` · <span class="edited">แก้ไข ${esc(fmtDate(it.updated_at))}</span>` : ''}`;
+}
+
 function contactHtml(it) {
   const out = [`<span>👤 ${esc(it.contact_name)}</span>`];
   if (it.phone) {
@@ -170,19 +230,23 @@ function contactHtml(it) {
 function popupHtml(it) {
   const qty = qtyText(it);
   return `
-    <div class="pop">
+    <div class="pop r-${esc(it.role)}">
       <span class="tag r-${esc(it.role)}">${esc(state.meta.roles[it.role])}</span>
-      <h3>${esc(materialName(it))}</h3>
+      <div class="cat-line">${esc(categoryText(it))}</div>
+      <h3 class="title-ico">${smallIconHtml(it)}<span>${esc(materialName(it))}</span></h3>
+      ${certsHtml(it)}
       <dl>
         ${qty ? `<dt>ปริมาณ</dt><dd>${esc(qty)}</dd>` : ''}
+        ${it.bale_shape ? `<dt>ก้อน</dt><dd>${esc(baleText(it))}</dd>` : ''}
         <dt>ราคา</dt><dd class="price">${esc(priceText(it))}</dd>
         <dt>พื้นที่</dt><dd>${esc(areaText(it))}</dd>
       </dl>
       ${it.details ? `<div class="details">${esc(it.details)}</div>` : ''}
       ${contactHtml(it)}
+      ${navHtml(it)}
       <div class="pop-foot">
-        <span>#${esc(it.id)} · ${esc(fmtDate(it.created_at))}</span>
-        <button type="button" class="link-btn" data-manage="${esc(it.id)}">ซ่อน/ลบ</button>
+        <span>${footText(it)}</span>
+        <button type="button" class="link-btn" data-manage="${esc(it.id)}">แก้ไข/ซ่อน/ลบ</button>
       </div>
     </div>`;
 }
@@ -195,13 +259,17 @@ function cardHtml(it) {
         <span class="tag">${esc(state.meta.roles[it.role])}</span>
         <span class="price">${esc(priceText(it))}</span>
       </div>
-      <h3>${esc(materialName(it))}${qty ? ` · ${esc(qty)}` : ''}</h3>
+      <div class="cat-line">${esc(categoryText(it))}</div>
+      <h3 class="title-ico">${smallIconHtml(it)}<span>${esc(materialName(it))}${qty ? ` · ${esc(qty)}` : ''}</span></h3>
+      ${certsHtml(it)}
       <div class="meta">📍 ${esc(areaText(it))}</div>
+      ${it.bale_shape ? `<div class="bale-line">📦 ${esc(baleText(it))}</div>` : ''}
       ${it.details ? `<p class="details">${esc(it.details)}</p>` : ''}
       ${contactHtml(it)}
+      ${navHtml(it)}
       <div class="card-foot">
-        <span>#${esc(it.id)} · ${esc(fmtDate(it.created_at))}</span>
-        <button type="button" class="link-btn" data-manage="${esc(it.id)}">ซ่อน/ลบ</button>
+        <span>${footText(it)}</span>
+        <button type="button" class="link-btn" data-manage="${esc(it.id)}">แก้ไข/ซ่อน/ลบ</button>
       </div>
     </article>`;
 }
@@ -213,7 +281,7 @@ function render({ fit = false } = {}) {
   cluster.clearLayers();
   state.markers.clear();
   const markers = items.map((it) => {
-    const m = L.marker([it.lat, it.lng], { icon: roleIcon(it.role), listingId: it.id, title: materialName(it) });
+    const m = L.marker([it.lat, it.lng], { icon: markerIcon(it), listingId: it.id, title: materialName(it) });
     m.bindPopup(() => popupHtml(it), { maxWidth: 300 });
     state.markers.set(it.id, m);
     return m;
@@ -310,10 +378,43 @@ function buildFilterControls() {
       </button>`)
     .join('');
 
-  $('#fMaterial').innerHTML = optionsHtml(Object.entries(materials), 'ทุกชนิดวัสดุ');
+  const cats = state.meta.categories;
+  $('#fCategory').innerHTML = optionsHtml([
+    ['residue', cats.residue.label],
+    ['product', 'สินค้าเกษตร (ทั้งหมด)'],
+    ['crop', '— สินค้าเกษตร: พืช'],
+    ['agri_input', '— สินค้าเกษตร: วัสดุการเกษตร'],
+  ], 'ทุกประเภท');
+  fillFilterMaterials();
+  $('#fCert').innerHTML = optionsHtml(Object.entries(state.meta.certifications || {}), 'ไม่จำกัด');
+  $('#fBale').innerHTML = optionsHtml(Object.entries(state.meta.baleShapes || {}), 'ทุกรูปแบบ');
   $('#fProvince').innerHTML = optionsHtml(provinces.map((p) => [p, p]), 'ทุกจังหวัด');
   addLegend();
   updateAreaLists();
+}
+
+/** สร้าง <option> แบบจัดกลุ่ม (optgroup) จาก materialGroups ตามประเภทที่อนุญาต */
+function groupedMaterialOptions(allowedCats, firstLabel, { prefixCategory = false } = {}) {
+  const groups = (state.meta.materialGroups || []).filter((g) => allowedCats.includes(g.category));
+  const head = firstLabel ? `<option value="">${esc(firstLabel)}</option>` : '';
+  return head + groups.map((g) => {
+    const cat = state.meta.categories[g.category];
+    const label = prefixCategory && cat.type === 'product' ? `${cat.label} · ${g.label}` : g.label;
+    const opts = Object.entries(g.items).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+  }).join('');
+}
+function categoriesForFilter(f) {
+  if (f === 'product') return ['crop', 'agri_input'];
+  if (f && f !== 'all') return [f];
+  return Object.keys(state.meta.categories);
+}
+function fillFilterMaterials() {
+  const sel = $('#fMaterial');
+  const prev = sel.value;
+  sel.innerHTML = groupedMaterialOptions(categoriesForFilter(state.filters.category), 'ทุกชนิด', { prefixCategory: true });
+  if (prev && sel.querySelector(`option[value="${CSS.escape(prev)}"]`)) sel.value = prev;
+  else { sel.value = ''; state.filters.material = 'all'; }
 }
 
 function fillDatalist(el, values) {
@@ -348,7 +449,11 @@ function buildForm() {
       <input type="radio" name="role" value="${esc(r)}">
       <span class="opt"><span class="dot"></span>${esc(roles[r])}</span>
     </label>`).join('');
-  $('#material').innerHTML = optionsHtml(Object.entries(materials), '— เลือกชนิดวัสดุ —');
+  $('#certPick').innerHTML = Object.entries(state.meta.certifications || {})
+    .map(([v, l]) => `<label><input type="checkbox" name="certifications" value="${esc(v)}"> ${esc(l)}</label>`)
+    .join('');
+  syncCategory();
+  $('#baleShape').innerHTML = optionsHtml(Object.entries(state.meta.baleShapes || {}), '— ไม่ระบุ / ไม่ได้อัดก้อน —');
   $('#quantityUnit').innerHTML = optionsHtml(qtyUnits.map((u) => [u, u]));
   $('#priceUnit').innerHTML = optionsHtml(priceUnits.map((u) => [u, u]));
   $('#province').innerHTML = optionsHtml(provinces.map((p) => [p, p]), '— เลือกจังหวัด —');
@@ -372,9 +477,8 @@ function setPickPoint(lat, lng, { pan = true, zoom } = {}) {
   const form = $('#formAdd');
   form.lat.value = lat.toFixed(6);
   form.lng.value = lng.toFixed(6);
-  const role = currentRole() || 'seller';
   if (!pickMarker) {
-    pickMarker = L.marker([lat, lng], { draggable: true, icon: roleIcon(role) }).addTo(pickMap);
+    pickMarker = L.marker([lat, lng], { draggable: true, icon: markerIcon(formIconData()) }).addTo(pickMap);
     pickMarker.on('dragend', () => {
       const p = pickMarker.getLatLng();
       form.lat.value = p.lat.toFixed(6);
@@ -382,17 +486,72 @@ function setPickPoint(lat, lng, { pan = true, zoom } = {}) {
     });
   } else {
     pickMarker.setLatLng([lat, lng]);
-    pickMarker.setIcon(roleIcon(role));
+    refreshPickIcon();
   }
   if (pan) pickMap.setView([lat, lng], zoom ?? Math.max(pickMap.getZoom(), 13));
   setFieldError('lat', '');
+}
+
+const DETAIL_TEXT = {
+  residue: { label: 'ระบุชนิดวัสดุ', ph: 'เช่น แกลบ, เปลือกข้าวโพด, ต้นถั่ว' },
+  crop: { label: 'ชนิด/พันธุ์', ph: 'เช่น ข้าวหอมมะลิ 105, อ้อยพันธุ์ขอนแก่น 3, คะน้า, พริก' },
+  agri_input: { label: 'รายละเอียดชนิด', ph: 'เช่น มูลไก่ไข่ผสมแกลบ, มูลวัวตากแห้ง, ปุ๋ยหมัก' },
+};
+const MATERIAL_LABEL = { residue: 'ชนิดวัสดุ', crop: 'ชนิดพืช', agri_input: 'ชนิดวัสดุการเกษตร' };
+
+/** ประเภทประกาศจากตัวเลือกในฟอร์ม: residue | crop | agri_input */
+function formCategory() {
+  const form = $('#formAdd');
+  const type = form.querySelector('input[name="listing_type"]:checked')?.value || 'residue';
+  if (type === 'residue') return 'residue';
+  return form.querySelector('input[name="product_kind"]:checked')?.value || 'crop';
+}
+
+/** ปรับฟอร์มตามประเภท: รายการชนิด, ช่องชนิด/พันธุ์, การรับรอง, ข้อมูลก้อน */
+function syncCategory() {
+  const form = $('#formAdd');
+  const baling = (state.meta.balingRoles || []).includes(currentRole());
+  const productRadio = form.querySelector('input[name="listing_type"][value="product"]');
+  productRadio.disabled = baling;
+  if (baling && productRadio.checked) form.querySelector('input[name="listing_type"][value="residue"]').checked = true;
+  $('#balingNote').hidden = !baling;
+
+  const cat = formCategory();
+  $('#kindPick').hidden = cat === 'residue';
+  $('#certWrap').hidden = cat === 'residue';
+  $('#baleRow').hidden = cat !== 'residue';
+  if (cat !== 'residue' && $('#baleShape').value) { $('#baleShape').value = ''; syncBaleFields(); }
+  $('#materialLabel').innerHTML = `${esc(MATERIAL_LABEL[cat])} <span class="req">*</span>`;
+
+  const sel = $('#material');
+  const prev = sel.value;
+  sel.innerHTML = groupedMaterialOptions([cat], '— เลือก —');
+  sel.value = prev && sel.querySelector(`option[value="${CSS.escape(prev)}"]`) ? prev : '';
+  syncMaterialDetail();
+  syncCertOther();
+}
+
+function syncMaterialDetail() {
+  const cat = formCategory();
+  const code = $('#material').value;
+  const other = isOtherMaterial(code);
+  const show = other || (cat !== 'residue' && Boolean(code));
+  $('#materialOtherWrap').hidden = !show;
+  const t = DETAIL_TEXT[cat];
+  $('#materialOtherLabel').innerHTML = `${esc(t.label)} ${other ? '<span class="req">*</span>' : '<span class="muted">(ไม่บังคับ)</span>'}`;
+  $('#materialOther').placeholder = t.ph;
+}
+
+function syncCertOther() {
+  const checked = $('#formAdd').querySelector('input[name="certifications"][value="other"]')?.checked;
+  $('#certOtherWrap').hidden = !checked;
 }
 
 function syncRoleLabels() {
   const role = currentRole();
   $('#priceLabel').textContent = PRICE_LABEL[role] || 'ราคา';
   $('#qtyLabel').textContent = QTY_LABEL[role] || 'ปริมาณ';
-  if (pickMarker && role) pickMarker.setIcon(roleIcon(role));
+  refreshPickIcon();
 }
 
 function setFieldError(name, msg) {
@@ -413,7 +572,27 @@ function clearFormErrors() {
   $('#addError').textContent = '';
 }
 
+function syncBaleFields() {
+  const shape = $('#baleShape').value;
+  $$('.bale-dep').forEach((el) => { el.hidden = !shape; });
+  $('#baleSize').placeholder = BALE_SIZE_HINT[shape] || '';
+}
+
+/** สลับข้อความในฟอร์มระหว่างโหมด "ลงประกาศใหม่" และ "แก้ไข" */
+function setFormMode(editing) {
+  $('#dlgAddTitle').textContent = editing ? `แก้ไขประกาศ #${editing.id}` : 'ลงประกาศใหม่';
+  $('#btnSubmit').textContent = editing ? 'บันทึกการแก้ไข' : 'บันทึกประกาศ';
+  $('#pinLegend').innerHTML = editing ? '6. เปลี่ยน PIN (ไม่บังคับ)' : '6. รหัส PIN 4 หลัก <span class="req">*</span>';
+  $('#pinLabel').textContent = editing ? 'PIN ใหม่' : 'PIN';
+  $('#pin2Label').textContent = editing ? 'ยืนยัน PIN ใหม่' : 'ยืนยัน PIN';
+  $('#pinHint').textContent = editing
+    ? 'เว้นว่างไว้ถ้าต้องการใช้ PIN เดิม'
+    : 'ใช้สำหรับแก้ไข ซ่อน หรือลบประกาศของคุณภายหลัง กรุณาจำไว้ (ระบบกู้คืน PIN ไม่ได้)';
+}
+
 function openAdd() {
+  if (state.editing) { state.editing = null; resetAddForm(); }
+  setFormMode(null);
   const dlg = $('#dlgAdd');
   dlg.showModal();
   initPickMap();
@@ -424,23 +603,70 @@ function resetAddForm() {
   const form = $('#formAdd');
   form.reset();
   clearFormErrors();
-  $('#materialOtherWrap').hidden = true;
   syncRoleLabels();
+  syncBaleFields();
+  syncCategory();
   if (pickMarker) { pickMap.removeLayer(pickMarker); pickMarker = null; }
   pickMap?.setView([13.4, 101.0], 5);
+}
+
+function openEdit(item, pin) {
+  initPickMap();
+  resetAddForm();
+  state.editing = { id: item.id, pin };
+  setFormMode(state.editing);
+
+  const form = $('#formAdd');
+  const radio = form.querySelector(`input[name="role"][value="${CSS.escape(item.role)}"]`);
+  if (radio) radio.checked = true;
+  const cat = item.category || 'residue';
+  form.querySelector(`input[name="listing_type"][value="${cat === 'residue' ? 'residue' : 'product'}"]`).checked = true;
+  if (cat !== 'residue') form.querySelector(`input[name="product_kind"][value="${CSS.escape(cat)}"]`).checked = true;
+  syncCategory(); // เติมรายการชนิดของประเภทนี้ก่อนตั้งค่า material
+  const certs = String(item.certifications || '').split(',');
+  $$('input[name="certifications"]', form).forEach((cb) => { cb.checked = certs.includes(cb.value); });
+  const fields = ['material', 'material_other', 'cert_other', 'quantity', 'quantity_unit', 'price', 'price_unit',
+    'bale_shape', 'bale_weight_kg', 'bale_size', 'details', 'contact_name', 'phone', 'line_id',
+    'province', 'district', 'subdistrict'];
+  for (const f of fields) {
+    const el = form.elements[f];
+    if (el && item[f] != null) el.value = item[f];
+  }
+  syncRoleLabels();
+  syncMaterialDetail();
+  syncCertOther();
+  syncBaleFields();
+  updateAreaLists();
+
+  $('#dlgAdd').showModal();
+  setTimeout(() => {
+    pickMap.invalidateSize();
+    setPickPoint(item.lat, item.lng, { zoom: 14 });
+  }, 50);
+  if (item.is_hidden) toast('ประกาศนี้ถูกซ่อนอยู่ แก้ไขแล้วสามารถกด "แสดงอีกครั้ง" ในหน้าจัดการได้', false, 5000);
+}
+
+/** แสดงสรุปข้อผิดพลาดทุกข้อท้ายฟอร์ม (เผื่อช่องที่ผิดอยู่นอกหน้าจอ) */
+function showFormErrors(title, fields = {}) {
+  const msgs = [...new Set(Object.values(fields || {}))];
+  const el = $('#addError');
+  el.innerHTML = esc(title) + (msgs.length ? `<ul>${msgs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '');
 }
 
 /** ตรวจฝั่งหน้าเว็บก่อนส่ง (เซิร์ฟเวอร์ตรวจซ้ำอีกชั้นเสมอ) */
 function validateClient(data) {
   const e = {};
   if (!data.role) e.role = 'กรุณาเลือกบทบาท';
-  if (!data.material) e.material = 'กรุณาเลือกชนิดวัสดุ';
-  if (data.material === 'other' && !data.material_other.trim()) e.material_other = 'กรุณาระบุชนิดวัสดุ';
+  if (!data.material) e.material = 'กรุณาเลือกชนิด';
+  if (isOtherMaterial(data.material) && !data.material_other.trim()) e.material_other = 'กรุณาระบุชนิด';
+  if (data.category !== 'residue' && data.certifications.includes('other') && !data.cert_other.trim()) e.cert_other = 'กรุณาระบุชื่อการรับรอง';
   if (data.contact_name.trim().length < 2) e.contact_name = 'กรุณากรอกชื่อผู้ติดต่อ';
   if (!data.phone.trim() && !data.line_id.trim()) e.phone = 'กรุณากรอกเบอร์โทรหรือ LINE อย่างน้อย 1 ช่องทาง';
   if (!data.province) e.province = 'กรุณาเลือกจังหวัด';
   if (data.lat === '' || data.lng === '') e.lat = 'กรุณาคลิกเลือกตำแหน่งบนแผนที่ หรือกรอกพิกัด';
-  if (!/^\d{4}$/.test(data.pin)) e.pin = 'PIN ต้องเป็นตัวเลข 4 หลัก';
+  const pinOptional = Boolean(state.editing);
+  if (pinOptional && !data.pin && !data.pin2) { /* ใช้ PIN เดิม */ }
+  else if (!/^\d{4}$/.test(data.pin)) e.pin = 'PIN ต้องเป็นตัวเลข 4 หลัก';
   else if (data.pin !== data.pin2) e.pin2 = 'PIN ทั้งสองช่องไม่ตรงกัน';
   return e;
 }
@@ -453,27 +679,52 @@ async function submitAdd(ev) {
   const fd = new FormData(form);
   const data = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : '']));
   data.role = data.role || '';
+  data.category = formCategory();
+  data.certifications = data.category === 'residue' ? [] : fd.getAll('certifications');
+  data.cert_other = data.cert_other || '';
 
   const errs = validateClient(data);
   if (Object.keys(errs).length) {
     Object.entries(errs).forEach(([k, m]) => setFieldError(k, m));
-    $('#addError').textContent = 'กรุณาตรวจสอบช่องที่มีเครื่องหมายสีแดง';
+    showFormErrors('กรุณาแก้ไขข้อมูลต่อไปนี้', errs);
     form.querySelector('.invalid, .err:not(:empty)')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
   const payload = { ...data };
   delete payload.pin2;
+  delete payload.listing_type;
+  delete payload.product_kind;
+  if (data.category === 'residue') { delete payload.certifications; delete payload.cert_other; }
+  else if (!data.certifications.includes('other')) delete payload.cert_other;
   if (payload.price === '') delete payload.price_unit;
   if (payload.quantity === '') delete payload.quantity_unit;
+  if (!payload.bale_shape) { delete payload.bale_weight_kg; delete payload.bale_size; }
+
+  const editing = state.editing;
+  if (editing) {
+    payload.pin = editing.pin;           // PIN ปัจจุบัน ใช้ยืนยันสิทธิ์
+    if (data.pin) payload.new_pin = data.pin;
+  }
 
   const btn = $('#btnSubmit');
   btn.disabled = true;
   btn.textContent = 'กำลังบันทึก…';
   try {
+    if (editing) {
+      const res = await api(`/api/listings/${editing.id}`, { method: 'PUT', body: payload });
+      state.editing = null;
+      $('#dlgAdd').close();
+      resetAddForm();
+      state.cacheBust = Date.now();
+      toast(res.pinChanged ? `บันทึกการแก้ไข #${editing.id} แล้ว และเปลี่ยน PIN ใหม่เรียบร้อย` : `บันทึกการแก้ไข #${editing.id} แล้ว`, false, 5000);
+      await Promise.all([loadListings(), refreshMeta()]);
+      if (state.markers.has(editing.id)) focusListing(editing.id);
+      return;
+    }
     const res = await api('/api/listings', { method: 'POST', body: payload });
     const mine = store.get('myListings', []);
-    mine.unshift({ id: res.id, label: `${state.meta.materials[data.material]} · ${data.province}` });
+    mine.unshift({ id: res.id, label: `${materialName(data)} · ${data.province}` });
     store.set('myListings', mine.slice(0, 30));
 
     $('#dlgAdd').close();
@@ -483,11 +734,14 @@ async function submitAdd(ev) {
     await Promise.all([loadListings(), refreshMeta()]);
     if (state.markers.has(res.id)) focusListing(res.id);
   } catch (err) {
-    Object.entries(err.fields || {}).forEach(([k, m]) => setFieldError(k, m));
-    $('#addError').textContent = err.message;
+    Object.entries(err.fields || {}).forEach(([k, m]) => setFieldError(k === 'new_pin' ? 'pin' : k, m));
+    showFormErrors(err.message, err.fields);
+    if (editing && (err.status === 403 || err.status === 429)) {
+      $('#addError').textContent = `${err.message} — กรุณาปิดฟอร์มแล้วเปิดแก้ไขใหม่อีกครั้ง`;
+    }
   } finally {
     btn.disabled = false;
-    btn.textContent = 'บันทึกประกาศ';
+    btn.textContent = state.editing ? 'บันทึกการแก้ไข' : 'บันทึกประกาศ';
   }
 }
 
@@ -585,6 +839,20 @@ async function submitManage(ev) {
 
   if (!id || id < 1) { errEl.textContent = 'กรุณากรอกรหัสประกาศ'; return; }
   if (!/^\d{4}$/.test(pin)) { errEl.textContent = 'PIN ต้องเป็นตัวเลข 4 หลัก'; return; }
+  if (action === 'edit') {
+    const buttons = $$('button[type="submit"]', form);
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const res = await api(`/api/listings/${id}`, { method: 'POST', body: { pin } });
+      $('#dlgManage').close();
+      openEdit(res.item, pin);
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+    return;
+  }
   if (action === 'delete' && !confirm(`ยืนยันลบประกาศ #${id} ถาวร? การลบไม่สามารถย้อนกลับได้`)) return;
 
   const buttons = $$('button[type="submit"]', form);
@@ -623,7 +891,10 @@ function bindEvents() {
   });
 
   $('#q').addEventListener('input', (e) => { state.filters.q = e.target.value.trim(); reloadDebounced(); });
+  $('#fCategory').addEventListener('change', (e) => { state.filters.category = e.target.value || 'all'; fillFilterMaterials(); reload(); });
   $('#fMaterial').addEventListener('change', (e) => { state.filters.material = e.target.value || 'all'; reload(); });
+  $('#fCert').addEventListener('change', (e) => { state.filters.cert = e.target.value || 'all'; reload(); });
+  $('#fBale').addEventListener('change', (e) => { state.filters.bale_shape = e.target.value || 'all'; reload(); });
   $('#fProvince').addEventListener('change', (e) => {
     state.filters.province = e.target.value;
     state.filters.district = state.filters.subdistrict = '';
@@ -635,9 +906,10 @@ function bindEvents() {
   $('#fSubdistrict').addEventListener('input', (e) => { state.filters.subdistrict = e.target.value.trim(); reloadDebounced(); });
 
   $('#btnReset').addEventListener('click', () => {
-    state.filters = { role: 'all', material: 'all', province: '', district: '', subdistrict: '', q: '' };
+    state.filters = { role: 'all', category: 'all', material: 'all', cert: 'all', bale_shape: 'all', province: '', district: '', subdistrict: '', q: '' };
     $('#q').value = $('#fDistrict').value = $('#fSubdistrict').value = '';
-    $('#fMaterial').value = $('#fProvince').value = '';
+    $('#fCategory').value = $('#fCert').value = $('#fProvince').value = $('#fBale').value = '';
+    fillFilterMaterials();
     $$('#roleTabs .role-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.role === 'all')));
     updateAreaLists();
     reload();
@@ -678,8 +950,12 @@ function bindEvents() {
   form.addEventListener('submit', submitAdd);
   form.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.name === 'role') { syncRoleLabels(); setFieldError('role', ''); }
-    if (t.name === 'material') $('#materialOtherWrap').hidden = t.value !== 'other';
+    if (t.name === 'role') { syncRoleLabels(); syncCategory(); setFieldError('role', ''); }
+    if (t.name === 'listing_type' || t.name === 'product_kind') { syncCategory(); setFieldError('category', ''); setFieldError('material', ''); }
+    if (t.name === 'material') { syncMaterialDetail(); refreshPickIcon(); }
+    if (t.name === 'bale_shape') refreshPickIcon();
+    if (t.name === 'certifications') syncCertOther();
+    if (t.name === 'bale_shape') syncBaleFields();
     if (t.name === 'province') { updateAreaLists(); centerOnProvince(t.value); }
     if (t.name === 'district') updateAreaLists();
     if (t.name === 'lat' || t.name === 'lng') {
@@ -691,6 +967,11 @@ function bindEvents() {
   form.addEventListener('input', (e) => {
     if (e.target.name === 'pin' || e.target.name === 'pin2') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
     if (e.target.classList.contains('invalid')) setFieldError(e.target.name, '');
+  });
+
+  // ปิดฟอร์มโหมดแก้ไขโดยไม่บันทึก → ล้างฟอร์ม เพื่อให้ "ลงประกาศ" ครั้งต่อไปเริ่มใหม่
+  $('#dlgAdd').addEventListener('close', () => {
+    if (state.editing) { state.editing = null; resetAddForm(); setFormMode(null); }
   });
 
   $('#formManage').addEventListener('submit', submitManage);
